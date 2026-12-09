@@ -1,4 +1,4 @@
-import generated from "@/src/data/generated.json";
+import generated from "@/data/generated.json";
 
 export type Unit = "m" | "m²" | "ud";
 
