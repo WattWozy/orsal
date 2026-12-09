@@ -216,10 +216,23 @@ export function resolveCatalog(
 
 /* -------------------------------------------------------------- recipe */
 
+const lineStatus = (
+  quantity: number | null,
+  unitCost: number | null,
+  article: Article | null
+): LineStatus =>
+  quantity == null
+    ? "Sin medida"
+    : unitCost == null
+      ? article
+        ? "Sin precio"
+        : "No existe artículo"
+      : "OK";
+
 export type LineStatus = "OK" | "No existe artículo" | "Sin precio" | "Sin medida";
 
 export interface RecipeLine {
-  /** Unique within a recipe: "<group>#<index>". */
+  /** Unique within a recipe: "<group>#<index>", "plano#<id>" or "custom#<id>". */
   id: string;
   index: number;
   /** Label of the add-on this line belongs to; null for the main product. */
@@ -230,16 +243,22 @@ export interface RecipeLine {
   unit: string;
   unitCost: number | null;
   cost: number;
-  /** "plano" = quantity measured on the drawing; "receta" = Excel average. */
-  source: "plano" | "receta";
+  /** "plano" = measured on the drawing; "receta" = Excel average; "manual" = added by hand. */
+  source: "plano" | "receta" | "manual";
   status: LineStatus;
   note: string | null;
+  /** Computed values, before manual overrides (null for manual lines). */
+  defaultQuantity: number | null;
+  defaultUnitCost: number | null;
+  edited: { quantity: boolean; unitCost: boolean };
 }
 
 export interface RecipeResult {
   /** True when the Excel has no recipe: only plano components are priced. */
   partial: boolean;
   lines: RecipeLine[];
+  /** Computed lines the user removed (to offer restoring them). */
+  removed: RecipeLine[];
   materialCost: number;
   laborCost: number;
   laborHours: number;
@@ -283,7 +302,8 @@ export function deriveRecipe(
       })),
   ];
 
-  const lines: RecipeLine[] = [];
+  // Defaults only: overrides are applied below.
+  const lines: Omit<RecipeLine, "defaultQuantity" | "defaultUnitCost" | "edited">[] = [];
 
   for (const pl of link.lines ?? []) {
     const quantity = pl.quantity(v, o);
@@ -364,18 +384,59 @@ export function deriveRecipe(
     }
   }
 
+  const computed: RecipeLine[] = lines.map((l) => {
+    const ov = sel.overrides?.[l.id];
+    const quantity = ov?.quantity ?? l.quantity;
+    const unitCost = ov?.unitCost ?? l.unitCost;
+    return {
+      ...l,
+      quantity,
+      unitCost,
+      cost: quantity != null && unitCost != null ? quantity * unitCost : 0,
+      status: lineStatus(quantity, unitCost, l.article),
+      defaultQuantity: l.quantity,
+      defaultUnitCost: l.unitCost,
+      edited: { quantity: ov?.quantity != null, unitCost: ov?.unitCost != null },
+    };
+  });
+
+  const custom: RecipeLine[] = (sel.custom ?? []).map((c) => {
+    const article = c.articleKey ? (ARTICLES.find((a) => a.key === c.articleKey) ?? null) : null;
+    return {
+      id: `custom#${c.id}`,
+      index: 0,
+      group: null,
+      role: article?.role ?? c.label,
+      article,
+      quantity: c.quantity,
+      unit: c.unit,
+      unitCost: c.unitCost,
+      cost: c.quantity * c.unitCost,
+      source: "manual",
+      status: "OK",
+      note: null,
+      defaultQuantity: null,
+      defaultUnitCost: null,
+      edited: { quantity: false, unitCost: false },
+    };
+  });
+
+  const isRemoved = (l: RecipeLine) => sel.overrides?.[l.id]?.removed === true;
+  const kept = [...computed.filter((l) => !isRemoved(l)), ...custom];
+
   const isLabor = (l: RecipeLine) => l.role === LABOR_ROLE;
   const sum = (ls: RecipeLine[], f: (l: RecipeLine) => number) => ls.reduce((s, l) => s + f(l), 0);
-  const cost = sum(lines, (l) => l.cost);
+  const cost = sum(kept, (l) => l.cost);
 
   return {
     partial: !link.product,
-    lines,
-    materialCost: sum(lines.filter((l) => !isLabor(l)), (l) => l.cost),
-    laborCost: sum(lines.filter(isLabor), (l) => l.cost),
-    laborHours: sum(lines.filter(isLabor), (l) => l.quantity ?? 0),
+    lines: kept,
+    removed: computed.filter(isRemoved),
+    materialCost: sum(kept.filter((l) => !isLabor(l)), (l) => l.cost),
+    laborCost: sum(kept.filter(isLabor), (l) => l.cost),
+    laborHours: sum(kept.filter(isLabor), (l) => l.quantity ?? 0),
     cost,
     salePrice: cost * (1 + MARGIN),
-    missing: lines.filter((l) => l.status !== "OK").map((l) => `${l.role} (${l.status})`),
+    missing: kept.filter((l) => l.status !== "OK").map((l) => `${l.role} (${l.status})`),
   };
 }

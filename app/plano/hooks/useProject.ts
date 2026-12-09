@@ -9,16 +9,18 @@ const sig = (item: Omit<ProjectItem, "id" | "quantity">) =>
   "|" +
   Object.keys(item.values).sort().map((k) => `${k}=${item.values[k]}`).join(",") +
   "|" +
-  (item.selections
-    ? [
-        item.selections.color,
-        item.selections.variant,
-        ...Object.keys(item.selections.articles)
-          .sort()
-          .map((k) => `${k}=${item.selections!.articles[k]}`),
-        ...[...(item.selections.extras ?? [])].sort(),
-      ].join(",")
-    : "");
+  stableStringify(item.selections ?? null);
+
+/** JSON with sorted object keys, so equal selections give equal strings. */
+function stableStringify(x: unknown): string {
+  if (Array.isArray(x)) return `[${x.map(stableStringify).join(",")}]`;
+  if (x && typeof x === "object")
+    return `{${Object.keys(x)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stableStringify((x as Record<string, unknown>)[k])}`)
+      .join(",")}}`;
+  return JSON.stringify(x) ?? "null";
+}
 
 // Items saved before the frame profile was split into horizontal/vertical.
 function migrate(item: ProjectItem): ProjectItem {

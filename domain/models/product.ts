@@ -55,6 +55,26 @@ export interface Selections {
   articles: Record<string, string>;
   /** Ids of the optional add-ons switched on (see CatalogLink.extras). */
   extras?: string[];
+  /** Recipe line id → manual changes to the computed line. */
+  overrides?: Record<string, LineOverride>;
+  /** Lines added by hand. */
+  custom?: CustomLine[];
+}
+
+export interface LineOverride {
+  quantity?: number;
+  unitCost?: number;
+  removed?: boolean;
+}
+
+export interface CustomLine {
+  id: string;
+  label: string;
+  /** Catalogue article it was picked from, if any. */
+  articleKey?: string;
+  unit: string;
+  quantity: number;
+  unitCost: number;
 }
 
 /** Recipe measures, in metres / units, as the Excel's MEDIDAS understand them. */

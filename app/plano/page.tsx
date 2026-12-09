@@ -7,11 +7,9 @@ import { getProductDrawing } from "./renderers";
 import { useVisualizerState } from "./hooks/useVisualizerState";
 import { VISUALIZER_CSS } from "@/util/visualizerStyles";
 import { StripSvg, fmt } from "@/lib/scene";
-import { catalogOptions, type ResolvedSlot, type RecipeResult } from "@/domain/recipes/engine";
+import { catalogOptions, type ResolvedSlot } from "@/domain/recipes/engine";
+import { RecipeTable } from "./components/RecipeTable";
 
-const num2 = (n: number) => n.toLocaleString("es-ES", { maximumFractionDigits: 2 });
-const eur = (n: number) =>
-  n.toLocaleString("es-ES", { style: "currency", currency: "EUR" });
 
 function SlotSelect({
   r,
@@ -48,75 +46,6 @@ function SlotSelect({
       )}
       {r.warning && <small className="slot-warn">{r.warning}</small>}
     </label>
-  );
-}
-
-function RecipeTable({ recipe }: { recipe: RecipeResult }) {
-  return (
-    <table className="recipe">
-      <caption>
-        {recipe.partial
-          ? "Componentes del plano (precios de catálogo)"
-          : "Receta de materiales (catálogo Excel)"}
-        {recipe.partial && (
-          <small>
-            Sin receta en el Excel: solo se valoran las piezas del plano. Faltan tornapuntas,
-            tensores, anclaje y mano de obra.
-          </small>
-        )}
-      </caption>
-      <thead>
-        <tr>
-          <th>Pieza</th>
-          <th className="n">Cantidad</th>
-          <th className="n">€/ud</th>
-          <th className="n">Coste</th>
-        </tr>
-      </thead>
-      <tbody>
-        {recipe.lines.map((l) => (
-          <tr key={l.id} className={l.status !== "OK" ? "bad" : undefined} title={l.note ?? undefined}>
-            <td>
-              {l.article?.name ?? l.role}
-              <small>
-                {l.group ? `${l.group} · ` : ""}
-                {l.article ? l.role : "sin artículo"}
-                {l.source === "plano" ? " · medido en el plano" : ""}
-                {l.status !== "OK" ? ` · ${l.status}` : ""}
-              </small>
-            </td>
-            <td className="n">
-              {l.quantity == null ? "—" : num2(l.quantity)} <span className="u">{l.unit}</span>
-            </td>
-            <td className="n">{l.unitCost == null ? "—" : num2(l.unitCost)}</td>
-            <td className="n">{eur(l.cost)}</td>
-          </tr>
-        ))}
-      </tbody>
-      <tfoot>
-        <tr>
-          <td colSpan={3}>Material</td>
-          <td className="n">{eur(recipe.materialCost)}</td>
-        </tr>
-        <tr>
-          <td colSpan={3}>Mano de obra ({num2(recipe.laborHours)} h)</td>
-          <td className="n">{eur(recipe.laborCost)}</td>
-        </tr>
-        {recipe.missing.length > 0 && (
-          <tr className="bad">
-            <td colSpan={4}>Sin precio: {recipe.missing.join(", ")}</td>
-          </tr>
-        )}
-        <tr className="main">
-          <td colSpan={3}>Coste</td>
-          <td className="n">{eur(recipe.cost)}</td>
-        </tr>
-        <tr className="main">
-          <td colSpan={3}>PVP orientativo (coste + margen)</td>
-          <td className="n">{eur(recipe.salePrice)}</td>
-        </tr>
-      </tfoot>
-    </table>
   );
 }
 
@@ -166,6 +95,7 @@ export default function ProductVisualizerPage() {
     setArticle,
     toggleExtra,
     recipe,
+    recipeEdits,
     wrapRef,
     isExporting,
     setField,
@@ -483,7 +413,7 @@ export default function ProductVisualizerPage() {
             </table>
           )}
 
-          {recipe && <RecipeTable recipe={recipe} />}
+          {recipe && <RecipeTable recipe={recipe} edits={recipeEdits} />}
         </section>
       </div>
     </main>

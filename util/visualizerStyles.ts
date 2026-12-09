@@ -140,6 +140,15 @@ export const VISUALIZER_CSS = `
 .ov table.recipe td .u {opacity:.6;font-size:12px}
 .ov table.recipe tr.bad td {color:#b3261e}
 .ov table.recipe tfoot td {border-bottom:none}
+.ov table.recipe input.cell {width:76px;text-align:right;padding:4px 6px;font-variant-numeric:tabular-nums}
+.ov table.recipe input.cell.edited {border-color:#d9a400;background:rgba(217,164,0,.12)}
+.ov table.recipe td.act {white-space:nowrap;text-align:right;width:1%}
+.ov table.recipe td.act button {padding:3px 8px;font-size:13px;margin-left:4px}
+.ov table.recipe tr.add td {border-bottom:none;padding-top:12px;vertical-align:top}
+.ov table.recipe tr.add select {font-size:13px;padding:5px 7px}
+.ov table.recipe tr.add .free {display:flex;gap:6px;margin-top:6px}
+.ov table.recipe tr.add .free .unit {width:60px;flex:none}
+.ov button.link {border:none;background:none;padding:0;text-decoration:underline;cursor:pointer;color:inherit;font:inherit}
 .ov .legend {
   display:flex;
   gap:16px;

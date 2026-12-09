@@ -7,7 +7,7 @@ import { localDateValue } from "@/util/dateHelpers";
 import { shareOrDownloadImage } from "@/util/svgExport";
 import type { OrderMetadata } from "@/util/orderTypes";
 import { useProject } from "./useProject";
-import type { Selections } from "@/domain/models/product";
+import type { CustomLine, LineOverride, Selections } from "@/domain/models/product";
 import { defaultSelections, deriveRecipe, resolveCatalog } from "@/domain/recipes/engine";
 
 export function useVisualizerState() {
@@ -86,6 +86,46 @@ export function useVisualizerState() {
     const rest = (selections.extras ?? []).filter((x) => x !== id);
     updateSelections({ extras: on ? [...rest, id] : rest });
   };
+
+  /* ---- manual edits to the recipe ---- */
+
+  /** Set one field of a line override; undefined clears it. */
+  const overrideLine = <K extends keyof LineOverride>(
+    id: string,
+    key: K,
+    value: LineOverride[K] | undefined
+  ) => {
+    const current: LineOverride = { ...(selections.overrides?.[id] ?? {}) };
+    if (value === undefined) delete current[key];
+    else current[key] = value;
+    const overrides = { ...(selections.overrides ?? {}) };
+    if (Object.keys(current).length) overrides[id] = current;
+    else delete overrides[id];
+    updateSelections({ overrides });
+  };
+
+  const restoreRemovedLines = () =>
+    updateSelections({
+      overrides: Object.fromEntries(
+        Object.entries(selections.overrides ?? {}).flatMap(([id, ov]) => {
+          const { removed: _removed, ...rest } = ov;
+          return Object.keys(rest).length ? [[id, rest]] : [];
+        })
+      ),
+    });
+
+  const addCustomLine = (line: Omit<CustomLine, "id">) =>
+    updateSelections({
+      custom: [...(selections.custom ?? []), { ...line, id: crypto.randomUUID() }],
+    });
+
+  const updateCustomLine = (id: string, patch: Partial<CustomLine>) =>
+    updateSelections({
+      custom: (selections.custom ?? []).map((c) => (c.id === id ? { ...c, ...patch } : c)),
+    });
+
+  const removeCustomLine = (id: string) =>
+    updateSelections({ custom: (selections.custom ?? []).filter((c) => c.id !== id) });
 
   const resetValues = () => {
     setAll((prev) => ({
@@ -175,6 +215,13 @@ export function useVisualizerState() {
     setArticle,
     toggleExtra,
     recipe,
+    recipeEdits: {
+      overrideLine,
+      restoreRemovedLines,
+      addCustomLine,
+      updateCustomLine,
+      removeCustomLine,
+    },
     wrapRef,
     isExporting,
     setField,
