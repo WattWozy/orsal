@@ -1,4 +1,13 @@
-import type { ProductDefinition, Field, OutputField, Strip, Values } from "@/domain/models/product";
+import type {
+  CatalogExtra,
+  CatalogLink,
+  ProductDefinition,
+  Field,
+  OutputField,
+  Strip,
+  Values,
+} from "@/domain/models/product";
+import { RULES } from "@/domain/recipes/model";
 
 const flexCompute = (v: Values): Values => {
   const vanos = Math.max(1, Math.ceil(v.L / v.dmax));
@@ -66,7 +75,81 @@ const flexOutputs: OutputField[] = [
 
 const flexDefaults: Values = { L: 25000, H: 1500, s: 50, rem: 300, dmax: 3000, roll: 25000, hil: 3, e: 600 };
 
-function flexProductDefinition(id: string, label: string): ProductDefinition {
+/* ---------- Catalogue (Excel RECETAS) ---------- */
+
+/** Accessories sold per metre along any fence line. */
+export const FENCE_EXTRAS: Record<string, CatalogExtra> = {
+  desmontaje: {
+    id: "desmontaje",
+    label: "Desmontaje y retirada de vallado",
+    product: "Desmontaje y retirada de vallado",
+  },
+  tela: { id: "tela", label: "Tela de ocultación", product: "Tela de ocultación" },
+};
+
+const KG_PER_M_WIRE = RULES.get("kg de alambre por m de hilo") ?? 0.045;
+
+const simpleTorsionCatalog: CatalogLink = {
+  product: "Cercado Metálico S/T",
+  slots: [
+    {
+      id: "malla",
+      label: "Malla",
+      recipeRole: "MALLA ST",
+      // 50/16 is the same recipe with a heavier mesh (galva only).
+      candidates: ["MALLA ST", "MALLA ST 50/16"],
+      need: (_v, o) => o.hm,
+      needLabel: "altura de malla",
+    },
+    {
+      id: "poste",
+      label: "Poste",
+      recipeRole: "POSTE 50",
+      candidates: ["POSTE 50", "POSTE 80"],
+      need: (v) => v.H + v.e,
+      needLabel: "largo total del poste",
+    },
+  ],
+  geometry: (v, o) => ({
+    length: v.L / 1000,
+    height: v.H / 1000,
+    spans: o.v,
+    posts: o.pt,
+    corners: 0,
+  }),
+  exact: {
+    1: {
+      quantity: (_v, o) => o.lm / 1000,
+      note: "Largo del tramo + sobrante en cada extremo.",
+    },
+    5: {
+      quantity: (v) => (v.L / 1000) * v.hil * KG_PER_M_WIRE,
+      note: "Largo × nº de hilos tensores del plano × kg por m de hilo.",
+    },
+    6: {
+      quantity: (v) => 2 * v.hil,
+      note: "2 extremos × nº de hilos tensores del plano.",
+    },
+  },
+  extras: [
+    {
+      id: "antiescalada",
+      label: "Suplemento antiescalada",
+      product: "Suplemento Antiescalada Cercado S/T",
+      // Bayonets fit the post diameter.
+      swapRoles: (chosen): Record<string, string> =>
+        chosen.poste === "POSTE 80" ? { "BAYONETA LUX-50 0,30": "BAYONETA LUX-80 0,30" } : {},
+    },
+    FENCE_EXTRAS.tela,
+    FENCE_EXTRAS.desmontaje,
+  ],
+};
+
+function flexProductDefinition(
+  id: string,
+  label: string,
+  catalog?: CatalogLink
+): ProductDefinition {
   return {
     id,
     family: "Vallas",
@@ -78,11 +161,13 @@ function flexProductDefinition(id: string, label: string): ProductDefinition {
     outputs: flexOutputs,
     checks: ["hm", "lm", "v"],
     strips: flexStrips,
+    ...(catalog ? { catalog } : {}),
   };
 }
 
 export const vallasFlexiblesDefinitions: ProductDefinition[] = [
-  flexProductDefinition("simple-torsion", "Simple torsión"),
+  flexProductDefinition("simple-torsion", "Simple torsión", simpleTorsionCatalog),
+  // No recipe in the Excel yet for these:
   flexProductDefinition("triple-torsion", "Triple torsión"),
   flexProductDefinition("anudada", "Anudada"),
   flexProductDefinition("otro", "Otra no rígida"),

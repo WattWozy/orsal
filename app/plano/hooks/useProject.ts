@@ -4,16 +4,36 @@ import type { ProjectItem, ProjectAction } from "@/domain/models/project";
 
 const KEY = "orsal:project:v1";
 
-const sig = (productId: string, values: Record<string, number>) =>
-  productId + "|" + Object.keys(values).sort().map((k) => `${k}=${values[k]}`).join(",");
+const sig = (item: Omit<ProjectItem, "id" | "quantity">) =>
+  item.productId +
+  "|" +
+  Object.keys(item.values).sort().map((k) => `${k}=${item.values[k]}`).join(",") +
+  "|" +
+  (item.selections
+    ? [
+        item.selections.color,
+        item.selections.variant,
+        ...Object.keys(item.selections.articles)
+          .sort()
+          .map((k) => `${k}=${item.selections!.articles[k]}`),
+        ...[...(item.selections.extras ?? [])].sort(),
+      ].join(",")
+    : "");
+
+// Items saved before the frame profile was split into horizontal/vertical.
+function migrate(item: ProjectItem): ProjectItem {
+  const { m, ...rest } = item.values;
+  if (m == null || rest.mh != null) return item;
+  return { ...item, values: { ...rest, mh: m, mv: m } };
+}
 
 function reducer(state: ProjectItem[], a: ProjectAction): ProjectItem[] {
   switch (a.type) {
     case "hydrate":
-      return a.items;
+      return a.items.map(migrate);
     case "add": {
-      const s = sig(a.item.productId, a.item.values);
-      const existing = state.find((i) => sig(i.productId, i.values) === s);
+      const s = sig(a.item);
+      const existing = state.find((i) => sig(i) === s);
       const qty = a.quantity ?? 1;
       if (existing)
         return state.map((i) =>

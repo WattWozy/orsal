@@ -7,6 +7,104 @@ import { getProductDrawing } from "./renderers";
 import { useVisualizerState } from "./hooks/useVisualizerState";
 import { VISUALIZER_CSS } from "@/util/visualizerStyles";
 import { StripSvg, fmt } from "@/lib/scene";
+import { productOptions } from "@/domain/recipes/model";
+import type { ResolvedSlot, RecipeResult } from "@/domain/recipes/engine";
+
+const num2 = (n: number) => n.toLocaleString("es-ES", { maximumFractionDigits: 2 });
+const eur = (n: number) =>
+  n.toLocaleString("es-ES", { style: "currency", currency: "EUR" });
+
+function SlotSelect({
+  r,
+  onChange,
+}: {
+  r: ResolvedSlot;
+  onChange: (key: string) => void;
+}) {
+  const id = `slot-${r.slot.id}`;
+  const optLabel = (name: string, fits: boolean | null) =>
+    fits === false ? `${name} · no alcanza` : name;
+  return (
+    <label className="sel" htmlFor={id}>
+      {r.slot.label}
+      <select
+        id={id}
+        className={r.warning ? "bad" : undefined}
+        value={r.auto ? "" : (r.article?.key ?? "")}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        <option value="">
+          Automático{r.auto && r.article ? ` · ${r.article.name}` : ""}
+        </option>
+        {r.options.map(({ article, fits }) => (
+          <option key={article.key} value={article.key}>
+            {optLabel(article.name, fits)}
+          </option>
+        ))}
+      </select>
+      {r.need != null && (
+        <small className="slot-need">
+          {r.slot.needLabel}: {Math.round(r.need)} mm
+        </small>
+      )}
+      {r.warning && <small className="slot-warn">{r.warning}</small>}
+    </label>
+  );
+}
+
+function RecipeTable({ recipe }: { recipe: RecipeResult }) {
+  return (
+    <table className="recipe">
+      <caption>Receta de materiales (catálogo Excel)</caption>
+      <thead>
+        <tr>
+          <th>Pieza</th>
+          <th className="n">Cantidad</th>
+          <th className="n">€/ud</th>
+          <th className="n">Coste</th>
+        </tr>
+      </thead>
+      <tbody>
+        {recipe.lines.map((l) => (
+          <tr key={l.id} className={l.status !== "OK" ? "bad" : undefined} title={l.note ?? undefined}>
+            <td>
+              {l.article?.name ?? l.role}
+              <small>
+                {l.group ? `${l.group} · ` : ""}
+                {l.role}
+                {l.source === "plano" ? " · medido en el plano" : ""}
+                {l.status !== "OK" ? ` · ${l.status}` : ""}
+              </small>
+            </td>
+            <td className="n">
+              {l.quantity == null ? "—" : num2(l.quantity)} <span className="u">{l.unit}</span>
+            </td>
+            <td className="n">{l.unitCost == null ? "—" : num2(l.unitCost)}</td>
+            <td className="n">{eur(l.cost)}</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colSpan={3}>Material</td>
+          <td className="n">{eur(recipe.materialCost)}</td>
+        </tr>
+        <tr>
+          <td colSpan={3}>Mano de obra ({num2(recipe.laborHours)} h)</td>
+          <td className="n">{eur(recipe.laborCost)}</td>
+        </tr>
+        <tr className="main">
+          <td colSpan={3}>Coste</td>
+          <td className="n">{eur(recipe.cost)}</td>
+        </tr>
+        <tr className="main">
+          <td colSpan={3}>PVP orientativo (coste + margen)</td>
+          <td className="n">{eur(recipe.salePrice)}</td>
+        </tr>
+      </tfoot>
+    </table>
+  );
+}
 
 function NumInput({
   value,
@@ -14,12 +112,14 @@ function NumInput({
   client,
   bad,
   id,
+  locked,
 }: {
   value: number;
   onChange: (n: number) => void;
   client?: boolean;
   bad?: boolean;
   id: string;
+  locked?: boolean;
 }) {
   return (
     <input
@@ -28,6 +128,7 @@ function NumInput({
       inputMode="decimal"
       step="any"
       className={(client ? "client " : "") + (bad ? "bad" : "")}
+      disabled={locked}
       value={Number.isFinite(value) ? value : ""}
       onChange={(e) =>
         onChange(e.target.value === "" ? NaN : Number(e.target.value))
@@ -45,6 +146,12 @@ export default function ProductVisualizerPage() {
     setProductId,
     v,
     evaluation,
+    catalog,
+    selections,
+    updateSelections,
+    setArticle,
+    toggleExtra,
+    recipe,
     wrapRef,
     isExporting,
     setField,
@@ -64,25 +171,31 @@ export default function ProductVisualizerPage() {
   const Drawing = getProductDrawing(product.id);
   const families: Array<"Vallas" | "Puertas"> = ["Vallas", "Puertas"];
 
-  const renderFields = (fields: Field[], client: boolean) =>
-    fields.map((f) => (
-      <div className="row" key={f.key}>
-        <label htmlFor={`f-${f.key}`}>
-          <span className="l">
-            {f.label}
-            {f.hint && <small>{f.hint}</small>}
-          </span>
-        </label>
+  const options = product.catalog ? productOptions(product.catalog.product) : null;
 
-        <NumInput
-          id={`f-${f.key}`}
-          value={v[f.key]}
-          client={client}
-          bad={!Number.isFinite(v[f.key])}
-          onChange={(n) => setField(f.key, n)}
-        />
-      </div>
-    ));
+  const renderFields = (fields: Field[], client: boolean) =>
+    fields.map((f) => {
+      const drivenBy = catalog.driven[f.key];
+      return (
+        <div className="row" key={f.key}>
+          <label htmlFor={`f-${f.key}`}>
+            <span className="l">
+              {f.label}
+              {drivenBy ? <small>según «{drivenBy}»</small> : f.hint && <small>{f.hint}</small>}
+            </span>
+          </label>
+
+          <NumInput
+            id={`f-${f.key}`}
+            value={v[f.key]}
+            client={client}
+            locked={!!drivenBy}
+            bad={!Number.isFinite(v[f.key])}
+            onChange={(n) => setField(f.key, n)}
+          />
+        </div>
+      );
+    });
 
   return (
     <main className="ov">
@@ -175,6 +288,49 @@ export default function ProductVisualizerPage() {
               <legend>Medidas del cliente (mm)</legend>
               {renderFields(product.client, true)}
             </fieldset>
+
+            {options && (
+              <fieldset>
+                <legend>Componentes (catálogo)</legend>
+                <label className="sel">
+                  Color
+                  <select
+                    value={selections.color}
+                    onChange={(e) => updateSelections({ color: e.target.value })}
+                  >
+                    {options.colors.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </label>
+                {options.variants.length > 0 && (
+                  <label className="sel">
+                    Anclaje
+                    <select
+                      value={selections.variant ?? ""}
+                      onChange={(e) => updateSelections({ variant: e.target.value })}
+                    >
+                      {options.variants.map((x) => (
+                        <option key={x} value={x}>{x}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {catalog.slots.map((r) => (
+                  <SlotSelect key={r.slot.id} r={r} onChange={(k) => setArticle(r.slot.id, k)} />
+                ))}
+                {(product.catalog?.extras ?? []).map((x) => (
+                  <label className="check" key={x.id}>
+                    <input
+                      type="checkbox"
+                      checked={selections.extras?.includes(x.id) ?? false}
+                      onChange={(e) => toggleExtra(x.id, e.target.checked)}
+                    />
+                    {x.label}
+                  </label>
+                ))}
+              </fieldset>
+            )}
 
             <fieldset>
               <legend>Holguras y márgenes (mm)</legend>
@@ -312,6 +468,8 @@ export default function ProductVisualizerPage() {
               </tbody>
             </table>
           )}
+
+          {recipe && <RecipeTable recipe={recipe} />}
         </section>
       </div>
     </main>

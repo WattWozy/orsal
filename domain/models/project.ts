@@ -1,7 +1,11 @@
+import type { Selections } from "./product";
+
 export type ProjectItem = {
   id: string;
   productId: string;
   values: Record<string, number>; // same shape as `v`
+  /** Catalogue choices, for products linked to the Excel recipes. */
+  selections?: Selections;
   quantity: number;
 };
 

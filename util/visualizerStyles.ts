@@ -125,6 +125,20 @@ export const VISUALIZER_CSS = `
 }
 .ov td.u {width:34px;opacity:.6;font-size:12px}
 .ov tr.main td {font-weight:650}
+.ov label.check {display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px;font-weight:600}
+.ov label.check input {width:auto}
+.ov .slot-need {font-weight:400;font-size:12px;opacity:.65}
+.ov .slot-warn {font-weight:400;font-size:12px;color:#b3261e}
+.ov select.bad {border-color:#b3261e}
+.ov input:disabled {opacity:.6;cursor:not-allowed}
+.ov table.recipe {margin-top:28px}
+.ov table.recipe caption {text-align:left;font-size:13px;font-weight:650;padding-bottom:6px}
+.ov table.recipe th {text-align:left;font-size:12px;font-weight:600;opacity:.65;padding:6px 4px;border-bottom:1px solid rgba(128,128,128,.35)}
+.ov table.recipe th.n {text-align:right}
+.ov table.recipe td small {display:block;font-size:11px;opacity:.6}
+.ov table.recipe td .u {opacity:.6;font-size:12px}
+.ov table.recipe tr.bad td {color:#b3261e}
+.ov table.recipe tfoot td {border-bottom:none}
 .ov .legend {
   display:flex;
   gap:16px;

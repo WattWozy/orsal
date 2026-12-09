@@ -1,4 +1,13 @@
-import type { ProductDefinition, Values, Field, OutputField, Strip } from "@/domain/models/product";
+import { FENCE_EXTRAS } from "./flexibles";
+import type {
+  CatalogLink,
+  CatalogSlot,
+  ProductDefinition,
+  Values,
+  Field,
+  OutputField,
+  Strip,
+} from "@/domain/models/product";
 
 const rigidCompute =
   (framed: boolean) =>
@@ -12,8 +21,8 @@ const rigidCompute =
     const hp = v.H - v.s;
     const o: Values = { n, np: n + 1, pitch, vano, wp, hp, hpo: v.H + v.e };
     if (framed) {
-      o.wi = wp - 2 * v.m;
-      o.hi = hp - 2 * v.m;
+      o.wi = wp - 2 * v.mv;
+      o.hi = hp - 2 * v.mh;
     }
     return o;
   };
@@ -68,8 +77,95 @@ const rigidMargins = (framed: boolean): Field[] => [
   { key: "h", label: "Holgura panel–poste (por lado)" },
   { key: "s", label: "Separación al suelo" },
   { key: "e", label: "Anclaje del poste" },
-  ...(framed ? [{ key: "m", label: "Perfil del marco (por lado)" }] : []),
+  ...(framed
+    ? [
+        { key: "mh", label: "Perfil horizontal del marco" },
+        { key: "mv", label: "Perfil vertical del marco" },
+      ]
+    : []),
 ];
+
+/* ---------- Catalogue (Excel RECETAS) ---------- */
+
+const POST_ROLES = ["POSTE 60X40", "POSTE 50", "POSTE 80"];
+const PROFILE_ROLES = ["PERFIL 40X40", "PERFIL 30X30", "PERFIL 80X80"];
+
+const postSlot = (recipeRole: string): CatalogSlot => ({
+  id: "poste",
+  label: "Poste",
+  recipeRole,
+  candidates: [recipeRole, ...POST_ROLES.filter((r) => r !== recipeRole)],
+  drives: [{ key: "p", dim: "width" }],
+  need: (v) => v.H + v.e,
+  needLabel: "largo total del poste",
+});
+
+const rigidGeometry: CatalogLink["geometry"] = (v, o) => ({
+  length: v.L / 1000,
+  height: v.H / 1000,
+  spans: o.n,
+  posts: o.np,
+  corners: 0,
+});
+
+const framedCatalog: CatalogLink = {
+  product: "Verja metálica enmarcada",
+  slots: [
+    postSlot("POSTE 60X40"),
+    {
+      id: "marco-h",
+      label: "Perfil horizontal del marco",
+      recipeRole: "PERFIL 40X40",
+      candidates: PROFILE_ROLES,
+      drives: [{ key: "mh", dim: "width" }],
+    },
+    {
+      id: "marco-v",
+      label: "Perfil vertical del marco",
+      recipeRole: "PERFIL 30X30",
+      candidates: ["PERFIL 30X30", ...PROFILE_ROLES.filter((r) => r !== "PERFIL 30X30")],
+      drives: [{ key: "mv", dim: "width" }],
+    },
+    {
+      id: "mallazo",
+      label: "Mallazo",
+      recipeRole: "MALLAZO",
+      candidates: ["MALLAZO"],
+      need: (_v, o) => o.hi,
+      needLabel: "alto interior de malla",
+    },
+  ],
+  geometry: rigidGeometry,
+  exact: {
+    // Horizontals run the full panel width; verticals fit between them.
+    2: {
+      quantity: (_v, o) => (o.n * 2 * o.wp) / 1000,
+      note: "2 horizontales × ancho de panel, por panel.",
+    },
+    3: {
+      quantity: (v, o) => (o.n * 2 * (o.hp - 2 * v.mh)) / 1000,
+      note: "2 verticales × (alto de panel − 2 horizontales), por panel.",
+    },
+  },
+  extras: [FENCE_EXTRAS.tela, FENCE_EXTRAS.desmontaje],
+};
+
+const meshCatalog: CatalogLink = {
+  product: "Verja Metálica Electrosoldada",
+  slots: [
+    postSlot("POSTE 50"),
+    {
+      id: "panel",
+      label: "Panel",
+      recipeRole: "PANEL",
+      candidates: ["PANEL"],
+      need: (_v, o) => o.hp,
+      needLabel: "alto de panel",
+    },
+  ],
+  geometry: rigidGeometry,
+  extras: [FENCE_EXTRAS.tela, FENCE_EXTRAS.desmontaje],
+};
 
 export const rigidaEnmarcadaDefinition: ProductDefinition = {
   id: "rigida-enmarcada",
@@ -77,11 +173,12 @@ export const rigidaEnmarcadaDefinition: ProductDefinition = {
   label: "Rígida enmarcada",
   client: rigidClient,
   margins: rigidMargins(true),
-  defaults: { L: 12000, H: 2000, wmax: 2500, p: 60, h: 10, s: 50, e: 600, m: 40 },
+  defaults: { L: 12000, H: 2000, wmax: 2500, p: 60, h: 10, s: 50, e: 600, mh: 40, mv: 30 },
   compute: rigidCompute(true),
   outputs: rigidOutputs(true),
   checks: ["wp", "hp", "wi", "hi"],
   strips: rigidStrips(true),
+  catalog: framedCatalog,
 };
 
 export const rigidaSinMarcoDefinition: ProductDefinition = {
@@ -95,4 +192,5 @@ export const rigidaSinMarcoDefinition: ProductDefinition = {
   outputs: rigidOutputs(false),
   checks: ["wp", "hp"],
   strips: rigidStrips(false),
+  catalog: meshCatalog,
 };

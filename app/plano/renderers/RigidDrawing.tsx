@@ -69,15 +69,15 @@ export function RigidDrawing({
   for (const i of Array.from(panelIndices).sort((a, b) => a - b)) {
     const x = i * pitch + v.p + v.h;
     if (framed) {
-      const iw = Math.max(0, o.wp - 2 * v.m);
-      const ih = Math.max(0, o.hp - 2 * v.m);
+      const iw = Math.max(0, o.wp - 2 * v.mv);
+      const ih = Math.max(0, o.hp - 2 * v.mh);
       panels.push(
         <g key={"a" + i}>
           <rect className="frame" x={X(wx(x))} y={Y(v.H)} width={o.wp * s} height={o.hp * s} />
           <rect
             className="mesh"
-            x={X(wx(x + v.m))}
-            y={Y(v.H - v.m)}
+            x={X(wx(x + v.mv))}
+            y={Y(v.H - v.mh)}
             width={iw * s}
             height={ih * s}
           />

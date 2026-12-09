@@ -39,13 +39,13 @@ describe("Product Catalog Domain Calculations", () => {
     it("calculates post pitch, panel width, and mesh interior dimensions correctly", () => {
       const result = rigidaEnmarcadaDefinition.compute(rigidaEnmarcadaDefinition.defaults);
       
-      // Expected panel count and metrics based on L:12000, wmax:2500, p:60, h:10, m:40
+      // Expected panel count and metrics based on L:12000, wmax:2500, p:60, h:10, mh:40, mv:30
       expect(result.n).toBe(5);
       expect(result.np).toBe(6);
       expect(result.wp).toBe(2308);
       expect(result.hp).toBe(1950);
-      expect(result.wi).toBe(2228);
-      expect(result.hi).toBe(1870);
+      expect(result.wi).toBe(2248); // 2308 − 2×30 (verticales)
+      expect(result.hi).toBe(1870); // 1950 − 2×40 (horizontales)
     });
   });
 });

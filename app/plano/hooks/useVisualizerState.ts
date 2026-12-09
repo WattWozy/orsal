@@ -7,6 +7,8 @@ import { localDateValue } from "@/util/dateHelpers";
 import { shareOrDownloadImage } from "@/util/svgExport";
 import type { OrderMetadata } from "@/util/orderTypes";
 import { useProject } from "./useProject";
+import type { Selections } from "@/domain/models/product";
+import { defaultSelections, deriveRecipe, resolveCatalog } from "@/domain/recipes/engine";
 
 export function useVisualizerState() {
   const [order, setOrder] = useState<OrderMetadata>({
@@ -29,6 +31,10 @@ export function useVisualizerState() {
     Object.fromEntries(PRODUCTS.map((p) => [p.id, { ...p.defaults }]))
   );
 
+  const [allSelections, setAllSelections] = useState<Record<string, Selections>>(() =>
+    Object.fromEntries(PRODUCTS.map((p) => [p.id, defaultSelections(p)]))
+  );
+
   const [isExporting, setIsExporting] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -36,9 +42,21 @@ export function useVisualizerState() {
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const product = PRODUCTS.find((p) => p.id === productId) ?? PRODUCTS[0];
-  const v = all[product.id];
+  const rawValues = all[product.id];
+  const selections = allSelections[product.id];
+
+  // Catalogue choices fix some inputs (e.g. post width): `v` is what the plano uses.
+  const catalog = useMemo(
+    () => resolveCatalog(product, rawValues, selections),
+    [product, rawValues, selections]
+  );
+  const v = catalog.values;
 
   const evaluation = useMemo(() => evaluateProduct(product, v), [product, v]);
+  const recipe = useMemo(
+    () => deriveRecipe(product, catalog, selections),
+    [product, catalog, selections]
+  );
 
   const [isExportingProject, setIsExportingProject] = useState(false);
 
@@ -54,11 +72,28 @@ export function useVisualizerState() {
       [product.id]: { ...prev[product.id], [k]: n },
     }));
 
-  const resetValues = () =>
+  const updateSelections = (patch: Partial<Selections>) =>
+    setAllSelections((prev) => ({
+      ...prev,
+      [product.id]: { ...prev[product.id], ...patch },
+    }));
+
+  /** key "" = back to the automatic choice. */
+  const setArticle = (slotId: string, key: string) =>
+    updateSelections({ articles: { ...selections.articles, [slotId]: key } });
+
+  const toggleExtra = (id: string, on: boolean) => {
+    const rest = (selections.extras ?? []).filter((x) => x !== id);
+    updateSelections({ extras: on ? [...rest, id] : rest });
+  };
+
+  const resetValues = () => {
     setAll((prev) => ({
       ...prev,
       [product.id]: { ...product.defaults },
     }));
+    setAllSelections((prev) => ({ ...prev, [product.id]: defaultSelections(product) }));
+  };
 
   const updateOrder = (key: keyof OrderMetadata, value: string) => {
     setOrder((prev) => ({ ...prev, [key]: value }));
@@ -68,7 +103,11 @@ export function useVisualizerState() {
 
   const handleAdd = () => {
     if (!hasClient) return;
-    const payload = { productId: product.id, values: { ...v } };
+    const payload = {
+      productId: product.id,
+      values: { ...v },
+      ...(product.catalog ? { selections } : {}),
+    };
     if (editingId) {
       project.replace(editingId, payload);
       setEditingId(null);
@@ -82,6 +121,11 @@ export function useVisualizerState() {
     if (!item || !PRODUCTS.some((p) => p.id === item.productId)) return;
     setProductIdRaw(item.productId); // raw: don't clear editingId
     setAll((prev) => ({ ...prev, [item.productId]: { ...item.values } }));
+    const p = PRODUCTS.find((x) => x.id === item.productId)!;
+    setAllSelections((prev) => ({
+      ...prev,
+      [item.productId]: item.selections ?? defaultSelections(p),
+    }));
     setEditingId(id);
   };
 
@@ -125,6 +169,12 @@ export function useVisualizerState() {
     setProductId,
     v,
     evaluation,
+    catalog,
+    selections,
+    updateSelections,
+    setArticle,
+    toggleExtra,
+    recipe,
     wrapRef,
     isExporting,
     setField,
