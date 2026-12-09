@@ -97,9 +97,27 @@ export interface CatalogExtra {
   swapRoles?: (chosen: Record<string, string | undefined>) => Record<string, string>;
 }
 
+/**
+ * A component measured on the plano and priced from the catalogue, for
+ * products with no RECETAS in the Excel yet.
+ */
+export interface PlanoLine {
+  id: string;
+  label: string;
+  /** Catalogue role used to price it; none = no article exists yet. */
+  role?: string;
+  unit: string;
+  quantity: (v: Values, o: Values) => number;
+  note?: string;
+}
+
 export interface CatalogLink {
-  /** Product name exactly as in RECETAS. */
-  product: string;
+  /** Product name exactly as in RECETAS; omit if the Excel has no recipe. */
+  product?: string;
+  /** Lines measured on the plano (used when there is no RECETAS product). */
+  lines?: PlanoLine[];
+  /** Colours/variants offered; defaults to the generated catalogue's. */
+  options?: { colors: string[]; variants: string[] };
   slots: CatalogSlot[];
   geometry: (v: Values, o: Values) => RecipeGeometry;
   /** Recipe lines (by Nº) whose quantity the plano knows exactly. */

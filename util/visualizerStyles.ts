@@ -133,6 +133,7 @@ export const VISUALIZER_CSS = `
 .ov input:disabled {opacity:.6;cursor:not-allowed}
 .ov table.recipe {margin-top:28px}
 .ov table.recipe caption {text-align:left;font-size:13px;font-weight:650;padding-bottom:6px}
+.ov table.recipe caption small {display:block;font-weight:400;font-size:12px;opacity:.7;margin-top:2px}
 .ov table.recipe th {text-align:left;font-size:12px;font-weight:600;opacity:.65;padding:6px 4px;border-bottom:1px solid rgba(128,128,128,.35)}
 .ov table.recipe th.n {text-align:right}
 .ov table.recipe td small {display:block;font-size:11px;opacity:.6}

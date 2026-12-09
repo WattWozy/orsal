@@ -1,4 +1,5 @@
 import type {
+  CatalogLink,
   CatalogSlot,
   ProductDefinition,
   RecipeGeometry,
@@ -119,9 +120,13 @@ export interface CatalogResolution {
   driven: Record<string, string>;
 }
 
+export function catalogOptions(link: CatalogLink): { colors: string[]; variants: string[] } {
+  return link.options ?? (link.product ? productOptions(link.product) : { colors: [], variants: [] });
+}
+
 export function defaultSelections(product: ProductDefinition): Selections {
   const { colors, variants } = product.catalog
-    ? productOptions(product.catalog.product)
+    ? catalogOptions(product.catalog)
     : { colors: [], variants: [] };
   return {
     color: colors.includes("VERDE") ? "VERDE" : (colors[0] ?? "Todos"),
@@ -232,6 +237,8 @@ export interface RecipeLine {
 }
 
 export interface RecipeResult {
+  /** True when the Excel has no recipe: only plano components are priced. */
+  partial: boolean;
   lines: RecipeLine[];
   materialCost: number;
   laborCost: number;
@@ -263,7 +270,9 @@ export function deriveRecipe(
 
   const chosen = Object.fromEntries(resolution.slots.map((s) => [s.slot.id, s.article?.role]));
   const parts = [
-    { product: link.product, exact: link.exact, group: null as string | null, swap: {} },
+    ...(link.product
+      ? [{ product: link.product, exact: link.exact, group: null as string | null, swap: {} }]
+      : []),
     ...(link.extras ?? [])
       .filter((x) => sel.extras?.includes(x.id))
       .map((x) => ({
@@ -275,6 +284,33 @@ export function deriveRecipe(
   ];
 
   const lines: RecipeLine[] = [];
+
+  for (const pl of link.lines ?? []) {
+    const quantity = pl.quantity(v, o);
+    if (!Number.isFinite(quantity) || quantity === 0) continue;
+    const slot = pl.role ? slotByRole.get(pl.role) : undefined;
+    const article = slot ? slot.article : pl.role ? pickArticle(pl.role, sel.color, null) : null;
+    const status: LineStatus = !article
+      ? "No existe artículo"
+      : article.unitCost == null
+        ? "Sin precio"
+        : "OK";
+    lines.push({
+      id: `plano#${pl.id}`,
+      index: 0,
+      group: null,
+      role: article?.role ?? pl.label,
+      article,
+      quantity,
+      unit: pl.unit,
+      unitCost: article?.unitCost ?? null,
+      cost: article?.unitCost != null ? quantity * article.unitCost : 0,
+      source: "plano",
+      status,
+      note: pl.note ?? null,
+    });
+  }
+
   for (const part of parts) {
     for (const r of recipesFor(part.product)) {
       if (r.onlyWithVariant && r.onlyWithVariant !== sel.variant) continue;
@@ -333,6 +369,7 @@ export function deriveRecipe(
   const cost = sum(lines, (l) => l.cost);
 
   return {
+    partial: !link.product,
     lines,
     materialCost: sum(lines.filter((l) => !isLabor(l)), (l) => l.cost),
     laborCost: sum(lines.filter(isLabor), (l) => l.cost),

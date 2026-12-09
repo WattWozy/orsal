@@ -7,8 +7,7 @@ import { getProductDrawing } from "./renderers";
 import { useVisualizerState } from "./hooks/useVisualizerState";
 import { VISUALIZER_CSS } from "@/util/visualizerStyles";
 import { StripSvg, fmt } from "@/lib/scene";
-import { productOptions } from "@/domain/recipes/model";
-import type { ResolvedSlot, RecipeResult } from "@/domain/recipes/engine";
+import { catalogOptions, type ResolvedSlot, type RecipeResult } from "@/domain/recipes/engine";
 
 const num2 = (n: number) => n.toLocaleString("es-ES", { maximumFractionDigits: 2 });
 const eur = (n: number) =>
@@ -55,7 +54,17 @@ function SlotSelect({
 function RecipeTable({ recipe }: { recipe: RecipeResult }) {
   return (
     <table className="recipe">
-      <caption>Receta de materiales (catálogo Excel)</caption>
+      <caption>
+        {recipe.partial
+          ? "Componentes del plano (precios de catálogo)"
+          : "Receta de materiales (catálogo Excel)"}
+        {recipe.partial && (
+          <small>
+            Sin receta en el Excel: solo se valoran las piezas del plano. Faltan tornapuntas,
+            tensores, anclaje y mano de obra.
+          </small>
+        )}
+      </caption>
       <thead>
         <tr>
           <th>Pieza</th>
@@ -71,7 +80,7 @@ function RecipeTable({ recipe }: { recipe: RecipeResult }) {
               {l.article?.name ?? l.role}
               <small>
                 {l.group ? `${l.group} · ` : ""}
-                {l.role}
+                {l.article ? l.role : "sin artículo"}
                 {l.source === "plano" ? " · medido en el plano" : ""}
                 {l.status !== "OK" ? ` · ${l.status}` : ""}
               </small>
@@ -93,6 +102,11 @@ function RecipeTable({ recipe }: { recipe: RecipeResult }) {
           <td colSpan={3}>Mano de obra ({num2(recipe.laborHours)} h)</td>
           <td className="n">{eur(recipe.laborCost)}</td>
         </tr>
+        {recipe.missing.length > 0 && (
+          <tr className="bad">
+            <td colSpan={4}>Sin precio: {recipe.missing.join(", ")}</td>
+          </tr>
+        )}
         <tr className="main">
           <td colSpan={3}>Coste</td>
           <td className="n">{eur(recipe.cost)}</td>
@@ -171,7 +185,7 @@ export default function ProductVisualizerPage() {
   const Drawing = getProductDrawing(product.id);
   const families: Array<"Vallas" | "Puertas"> = ["Vallas", "Puertas"];
 
-  const options = product.catalog ? productOptions(product.catalog.product) : null;
+  const options = product.catalog ? catalogOptions(product.catalog) : null;
 
   const renderFields = (fields: Field[], client: boolean) =>
     fields.map((f) => {

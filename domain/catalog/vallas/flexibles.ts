@@ -17,9 +17,7 @@ const flexCompute = (v: Values): Values => {
     hm: v.H - v.s,
     lm,
     nr,
-    sob: nr * v.roll - lm,
     v: vanos,
-    pi: vanos - 1,
     pt: vanos + 1,
     sep: v.L / vanos,
     hpo: v.H + v.e,
@@ -64,10 +62,8 @@ const flexOutputs: OutputField[] = [
   { key: "hm", label: "Altura de malla", unit: "mm", main: true },
   { key: "lm", label: "Longitud de malla necesaria", unit: "mm", main: true },
   { key: "nr", label: "Nº de rollos", unit: "ud" },
-  { key: "sob", label: "Sobrante de malla", unit: "mm" },
   { key: "v", label: "Nº de vanos", unit: "ud" },
-  { key: "pi", label: "Postes intermedios", unit: "ud" },
-  { key: "pt", label: "Postes totales (con extremos)", unit: "ud" },
+  { key: "pt", label: "Nº de postes", unit: "ud" },
   { key: "sep", label: "Separación real entre ejes", unit: "mm" },
   { key: "hpo", label: "Largo total del poste", unit: "mm" },
   { key: "al", label: "Alambre tensor total", unit: "mm" },
@@ -89,6 +85,58 @@ export const FENCE_EXTRAS: Record<string, CatalogExtra> = {
 
 const KG_PER_M_WIRE = RULES.get("kg de alambre por m de hilo") ?? 0.045;
 
+const flexGeometry: CatalogLink["geometry"] = (v, o) => ({
+  length: v.L / 1000,
+  height: v.H / 1000,
+  spans: o.v,
+  posts: o.pt,
+  corners: 0,
+});
+
+const flexPostSlot: CatalogLink["slots"][number] = {
+  id: "poste",
+  label: "Poste",
+  recipeRole: "POSTE 50",
+  candidates: ["POSTE 50", "POSTE 80"],
+  need: (v) => v.H + v.e,
+  needLabel: "largo total del poste",
+};
+
+/**
+ * Mesh types with no recipe in the Excel: price only what the plano lists
+ * (postes, malla, alambre) with catalogue articles where they exist.
+ */
+const planoOnlyCatalog = (meshLabel: string): CatalogLink => ({
+  options: { colors: ["VERDE", "GALVA"], variants: [] },
+  slots: [flexPostSlot],
+  geometry: flexGeometry,
+  lines: [
+    {
+      id: "poste",
+      label: "Poste",
+      role: "POSTE 50",
+      unit: "ud",
+      quantity: (_v, o) => o.pt,
+    },
+    {
+      id: "malla",
+      label: meshLabel,
+      unit: "m",
+      quantity: (_v, o) => o.lm / 1000,
+      note: "No hay artículo de esta malla en el catálogo.",
+    },
+    {
+      id: "alambre",
+      label: "Alambre tensor",
+      role: "ALAMBRE TENSAR",
+      unit: "kg",
+      quantity: (_v, o) => (o.al / 1000) * KG_PER_M_WIRE,
+      note: "Alambre tensor total × kg por m de hilo.",
+    },
+  ],
+  extras: [FENCE_EXTRAS.tela, FENCE_EXTRAS.desmontaje],
+});
+
 const simpleTorsionCatalog: CatalogLink = {
   product: "Cercado Metálico S/T",
   slots: [
@@ -101,22 +149,9 @@ const simpleTorsionCatalog: CatalogLink = {
       need: (_v, o) => o.hm,
       needLabel: "altura de malla",
     },
-    {
-      id: "poste",
-      label: "Poste",
-      recipeRole: "POSTE 50",
-      candidates: ["POSTE 50", "POSTE 80"],
-      need: (v) => v.H + v.e,
-      needLabel: "largo total del poste",
-    },
+    flexPostSlot,
   ],
-  geometry: (v, o) => ({
-    length: v.L / 1000,
-    height: v.H / 1000,
-    spans: o.v,
-    posts: o.pt,
-    corners: 0,
-  }),
+  geometry: flexGeometry,
   exact: {
     1: {
       quantity: (_v, o) => o.lm / 1000,
@@ -168,7 +203,7 @@ function flexProductDefinition(
 export const vallasFlexiblesDefinitions: ProductDefinition[] = [
   flexProductDefinition("simple-torsion", "Simple torsión", simpleTorsionCatalog),
   // No recipe in the Excel yet for these:
-  flexProductDefinition("triple-torsion", "Triple torsión"),
-  flexProductDefinition("anudada", "Anudada"),
-  flexProductDefinition("otro", "Otra no rígida"),
+  flexProductDefinition("triple-torsion", "Triple torsión", planoOnlyCatalog("Malla triple torsión")),
+  flexProductDefinition("anudada", "Anudada", planoOnlyCatalog("Malla anudada")),
+  flexProductDefinition("otro", "Otra no rígida", planoOnlyCatalog("Malla")),
 ];

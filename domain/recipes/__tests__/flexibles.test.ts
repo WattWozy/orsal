@@ -61,9 +61,21 @@ describe("simple torsión", () => {
     expect(r.lines.some((l) => l.role === "BAYONETA LUX-50 0,30")).toBe(false);
   });
 
-  it("other flexible types have no recipe yet", () => {
-    for (const p of vallasFlexiblesDefinitions.filter((x) => x.id !== "simple-torsion"))
-      expect(p.catalog).toBeUndefined();
+  it("other flexible types price only the plano components", () => {
+    for (const p of vallasFlexiblesDefinitions.filter((x) => x.id !== "simple-torsion")) {
+      const { recipe } = run(p);
+      expect(recipe.partial).toBe(true);
+      const poste = recipe.lines.find((l) => l.role === "POSTE 50")!;
+      expect(poste.quantity).toBe(10);
+      expect(poste.article?.key).toBe("POSTE 50|VERDE|235");
+      expect(recipe.lines.find((l) => l.role === "ALAMBRE TENSAR")!.quantity).toBeCloseTo(
+        25 * 3 * 0.045
+      );
+      const malla = recipe.lines.find((l) => l.article == null)!;
+      expect(malla.quantity).toBeCloseTo(25.6);
+      expect(malla.status).toBe("No existe artículo");
+      expect(recipe.cost).toBeCloseTo(poste.cost + recipe.lines[2].cost);
+    }
   });
 });
 
