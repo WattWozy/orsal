@@ -277,9 +277,6 @@ export function RecipeTable({ recipe, edits }: { recipe: RecipeResult; edits: Re
             tensores, anclaje y mano de obra.
           </small>
         )}
-        <small>
-          Cantidad y €/ud son editables: vacía un campo o pulsa ↺ para volver al valor calculado.
-        </small>
       </caption>
       <thead>
         <tr>

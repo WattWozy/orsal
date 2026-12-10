@@ -10,6 +10,8 @@ import { useProject } from "./useProject";
 import type { CustomLine, LineOverride, Selections } from "@/domain/models/product";
 import { defaultSelections, deriveRecipe, resolveCatalog } from "@/domain/recipes/engine";
 
+const DEFAULT_PRODUCT_ID = "rigida-enmarcada";
+
 export function useVisualizerState() {
   const [order, setOrder] = useState<OrderMetadata>({
     orderDate: "",
@@ -25,7 +27,9 @@ export function useVisualizerState() {
     );
   }, []);
 
-  const [productId, setProductIdRaw] = useState(PRODUCTS[0].id);
+  const [productId, setProductIdRaw] = useState(
+    () => (PRODUCTS.find((p) => p.id === DEFAULT_PRODUCT_ID) ?? PRODUCTS[0]).id
+  );
 
   const [all, setAll] = useState<Record<string, Record<string, number>>>(() =>
     Object.fromEntries(PRODUCTS.map((p) => [p.id, { ...p.defaults }]))

@@ -35,7 +35,8 @@ export const VISUALIZER_CSS = `
   box-sizing:border-box;
   width:100%
 }
-.ov select {font-size:15px;padding:9px}
+.ov select {font-size:15px;padding:9px;background:#fff;color:#171717;color-scheme:light}
+.ov select option,.ov select optgroup {background:#fff;color:#171717}
 .ov textarea {resize:vertical;font-weight:400;font-size:14px}
 .ov select:focus-visible,
 .ov input:focus-visible,
@@ -140,6 +141,7 @@ export const VISUALIZER_CSS = `
 .ov table.recipe td .u {opacity:.6;font-size:12px}
 .ov table.recipe tr.bad td {color:#b3261e}
 .ov table.recipe tfoot td {border-bottom:none}
+.ov table.recipe tfoot tr:first-child td {border-top:1px solid rgba(128,128,128,.35);padding-top:10px}
 .ov table.recipe input.cell {width:76px;text-align:right;padding:4px 6px;font-variant-numeric:tabular-nums}
 .ov table.recipe input.cell.edited {border-color:#d9a400;background:rgba(217,164,0,.12)}
 .ov table.recipe td.act {white-space:nowrap;text-align:right;width:1%}
