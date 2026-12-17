@@ -69,7 +69,7 @@ const flexOutputs: OutputField[] = [
   { key: "al", label: "Alambre tensor total", unit: "mm" },
 ];
 
-const flexDefaults: Values = { L: 25000, H: 1500, s: 50, rem: 300, dmax: 3000, roll: 25000, hil: 3, e: 600 };
+const flexDefaults: Values = { L: 25000, H: 1500, s: 50, rem: 300, dmax: 3000, roll: 25000, hil: 3, e: 300 };
 
 /* ---------- Catalogue (Excel RECETAS) ---------- */
 

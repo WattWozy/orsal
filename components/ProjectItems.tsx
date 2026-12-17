@@ -18,7 +18,7 @@ export function ProjectItems({
   return (
     <section className="ov-project" aria-label="Productos del proyecto">
       <div className="proj-head">
-        <h2>Proyecto · {units} {units === 1 ? "ud." : "uds."}</h2>
+        <h3>Piezas · {units} {units === 1 ? "ud." : "uds."}</h3>
         {items.length > 0 && (
           <button type="button" onClick={onClear}>Vaciar</button>
         )}
@@ -26,7 +26,7 @@ export function ProjectItems({
 
       {items.length === 0 ? (
         <p className="proj-empty">
-          Aún no hay productos. Configura uno y pulsa «Añadir al proyecto».
+          Aún no hay piezas. Configura una abajo y pulsa «Añadir al proyecto».
         </p>
       ) : (
         <ul className="proj">

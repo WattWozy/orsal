@@ -21,11 +21,11 @@ describe("resolveCatalog (rígida enmarcada)", () => {
   });
 
   it("flags a post too short for H + anclaje", () => {
-    // 2000 + 600 = 2600 mm; the longest 60x40 post is 2 m.
+    // 2000 + 300 = 2300 mm; the longest 60x40 post is 2 m.
     const poste = resolveCatalog(framed, framed.defaults, sel()).slots[0];
-    expect(poste.need).toBe(2600);
+    expect(poste.need).toBe(2300);
     expect(poste.fits).toBe(false);
-    expect(poste.warning).toMatch(/2600 mm/);
+    expect(poste.warning).toMatch(/2300 mm/);
   });
 
   it("picks the smallest post that fits when one does", () => {

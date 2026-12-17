@@ -5,7 +5,7 @@ import type { OrderMetadata } from "./orderTypes";
 import {
   HEADER_HEIGHT, SHEET_PADDING, MUTED, RULE, ALERT, INK,
   svgElement, addText, wrapText, buildHeader, buildFooter,
-  svgToPngBlob, shareOrDownloadBlob,
+  svgToPngBlob, shareOrDownloadBlob, downloadBlob,
 } from "./svgExport";
 
 export type ExportLine = {
@@ -126,7 +126,11 @@ export function buildProjectSvg(lines: ExportLine[], order: OrderMetadata): SVGS
   return svg;
 }
 
-export async function shareOrDownloadProject(lines: ExportLine[], order: OrderMetadata) {
+export async function shareOrDownloadProject(
+  lines: ExportLine[],
+  order: OrderMetadata,
+  mode: "share" | "download" = "share"
+) {
   if (lines.length === 0) return;
 
   const blob = await svgToPngBlob(buildProjectSvg(lines, order));
@@ -136,6 +140,11 @@ export async function shareOrDownloadProject(lines: ExportLine[], order: OrderMe
     .replace(/[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ_-]+/g, "-").replace(/^-|-$/g, "");
   const filename = ["proyecto", safeCustomer, order.orderDate || "pedido"]
     .filter(Boolean).join("-") + ".png";
+
+  if (mode === "download") {
+    downloadBlob(blob, filename);
+    return;
+  }
 
   await shareOrDownloadBlob(
     blob, filename,

@@ -184,7 +184,7 @@ export function useVisualizerState() {
     }
   };
 
-  const handleShareProject = async () => {
+  const exportProject = async (mode: "share" | "download") => {
     setIsExportingProject(true);
     try {
       const lines: ExportLine[] = project.items.flatMap((it) => {
@@ -199,11 +199,13 @@ export function useVisualizerState() {
           drawing: evaluation.canDraw ? renderDrawingSvg(p, it.values, evaluation) : null,
         }];
       });
-      await shareOrDownloadProject(lines, order);
+      await shareOrDownloadProject(lines, order, mode);
     } finally {
       setIsExportingProject(false);
     }
   };
+  const handleShareProject = () => exportProject("share");
+  const handleDownloadProject = () => exportProject("download");
 
   return {
     order,
@@ -234,6 +236,7 @@ export function useVisualizerState() {
     isExportingProject,
     hasClient, 
     handleShareProject,
+    handleDownloadProject,
     project,
     editingId,
     handleAdd,

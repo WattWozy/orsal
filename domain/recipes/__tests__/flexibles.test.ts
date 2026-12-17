@@ -15,15 +15,15 @@ const line = (r: ReturnType<typeof run>["recipe"], role: string, group: string |
   r.lines.find((l) => l.role === role && l.group === group)!;
 
 describe("simple torsión", () => {
-  // Defaults: L 25000, H 1500, s 50, rem 300, dmax 3000, hil 3, e 600.
+  // Defaults: L 25000, H 1500, s 50, rem 300, dmax 3000, hil 3, e 300.
   const { res, recipe } = run(st);
 
   it("picks mesh by mesh height and post by total length", () => {
     const [malla, poste] = res.slots;
     expect(malla.need).toBe(1450);
     expect(malla.article?.key).toBe("MALLA ST|VERDE|150");
-    expect(poste.need).toBe(2100);
-    expect(poste.article?.key).toBe("POSTE 50|VERDE|235");
+    expect(poste.need).toBe(1800);
+    expect(poste.article?.key).toBe("POSTE 50|VERDE|180");
   });
 
   it("takes counts and lengths from the plano", () => {
@@ -67,7 +67,7 @@ describe("simple torsión", () => {
       expect(recipe.partial).toBe(true);
       const poste = recipe.lines.find((l) => l.role === "POSTE 50")!;
       expect(poste.quantity).toBe(10);
-      expect(poste.article?.key).toBe("POSTE 50|VERDE|235");
+      expect(poste.article?.key).toBe("POSTE 50|VERDE|180");
       expect(recipe.lines.find((l) => l.role === "ALAMBRE TENSAR")!.quantity).toBeCloseTo(
         25 * 3 * 0.045
       );

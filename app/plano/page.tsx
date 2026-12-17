@@ -104,6 +104,7 @@ export default function ProductVisualizerPage() {
     isExportingProject,
     hasClient,
     handleShareProject,
+    handleDownloadProject,
     project, 
     editingId, 
     handleAdd, 
@@ -141,77 +142,131 @@ export default function ProductVisualizerPage() {
       );
     });
 
+  const units = project.items.reduce((n, i) => n + i.quantity, 0);
+  const editingIndex = editingId
+    ? project.items.findIndex((i) => i.id === editingId)
+    : -1;
+
   return (
     <main className="ov">
       <style>{VISUALIZER_CSS}</style>
 
       <h1>Visualizador de producto</h1>
       <p className="sub">
-        Medidas en milímetros. Cambia las medidas del cliente o las holguras y
-        el plano se actualiza.
+        Medidas en milímetros. Rellena los datos del proyecto, configura cada
+        pieza y añádela al proyecto.
       </p>
 
+      {/* ── Proyecto: datos del pedido + piezas ─────────────────────── */}
+      <section className="ov-card ov-projcard" aria-label="Proyecto">
+        <div className="card-head">
+          <h2>
+            Proyecto
+            {order.customerName.trim() && <span> · {order.customerName.trim()}</span>}
+          </h2>
+          <div className="card-head-actions">
+            <span className="muted">
+              {project.items.length} {project.items.length === 1 ? "pieza" : "piezas"} ·{" "}
+              {units} {units === 1 ? "ud." : "uds."}
+            </span>
+            <button
+              type="button"
+              className="primary"
+              onClick={handleShareProject}
+              disabled={project.items.length === 0 || isExportingProject}
+              title={project.items.length === 0 ? "Añade productos al proyecto primero" : undefined}
+            >
+              {isExportingProject ? "Generando..." : "Compartir proyecto"}
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadProject}
+              disabled={project.items.length === 0 || isExportingProject}
+              title={project.items.length === 0 ? "Añade productos al proyecto primero" : "Descargar PNG del proyecto"}
+            >
+              Descargar
+            </button>
+          </div>
+        </div>
+
+        <div className="order-grid">
+          <label className="sel">
+            Nombre del cliente *
+            <input
+              type="text"
+              className={hasClient ? undefined : "bad"}
+              required
+              aria-invalid={!hasClient}
+              value={order.customerName}
+              onChange={(e) => updateOrder("customerName", e.target.value)}
+              placeholder="Nombre del cliente"
+            />
+          </label>
+          <label className="sel">
+            Ubicación
+            <input
+              type="text"
+              value={order.location}
+              onChange={(e) => updateOrder("location", e.target.value)}
+              placeholder="Ubicación"
+            />
+          </label>
+          <label className="sel">
+            Fecha de pedido
+            <input
+              type="date"
+              value={order.orderDate}
+              onChange={(e) => updateOrder("orderDate", e.target.value)}
+            />
+          </label>
+          <label className="sel">
+            Fecha de entrega
+            <input
+              type="date"
+              value={order.deliveryDate}
+              onChange={(e) => updateOrder("deliveryDate", e.target.value)}
+            />
+          </label>
+        </div>
+
+        <details className="order-notes" open={order.notes.length > 0 || undefined}>
+          <summary>Notas ({order.notes.length}/500)</summary>
+          <textarea
+            maxLength={500}
+            rows={3}
+            value={order.notes}
+            onChange={(e) => updateOrder("notes", e.target.value)}
+            placeholder="Observaciones del pedido..."
+          />
+        </details>
+
+        <ProjectItems
+          items={project.items}
+          editingId={editingId}
+          onEdit={handleEdit}
+          onQty={project.setQty}
+          onRemove={project.remove}
+          onClear={project.clear}
+        />
+      </section>
+
+      {/* ── Pieza: editor (orden de relleno) + plano/costes ─────────── */}
       <div className="ov-grid">
         <div className="ov-side">
-          <section className="ov-panel" aria-label="Datos del pedido y producto">
-            <fieldset>
-              <legend>Datos del pedido</legend>
-
-              <label className="sel">
-                Nombre del cliente *
-                <input
-                  type="text"
-                  className={hasClient ? undefined : "bad"}
-                  required
-                  aria-invalid={!hasClient}
-                  value={order.customerName}
-                  onChange={(e) => updateOrder("customerName", e.target.value)}
-                  placeholder="Nombre del cliente"
-                />
-              </label>
-
-              <label className="sel">
-                Fecha de pedido
-                <input
-                  type="date"
-                  value={order.orderDate}
-                  onChange={(e) => updateOrder("orderDate", e.target.value)}
-                />
-              </label>
-
-              <label className="sel">
-                Fecha de entrega
-                <input
-                  type="date"
-                  value={order.deliveryDate}
-                  onChange={(e) => updateOrder("deliveryDate", e.target.value)}
-                />
-              </label>
-
-              <label className="sel">
-                Ubicación
-                <input
-                  type="text"
-                  value={order.location}
-                  onChange={(e) => updateOrder("location", e.target.value)}
-                  placeholder="Ubicación"
-                />
-              </label>
-
-              <label className="sel">
-                Notas ({order.notes.length}/500)
-                <textarea
-                  maxLength={500}
-                  rows={4}
-                  value={order.notes}
-                  onChange={(e) => updateOrder("notes", e.target.value)}
-                  placeholder="Observaciones del pedido..."
-                />
-              </label>
-            </fieldset>
+          <section className="ov-card ov-panel" aria-label="Configurar pieza">
+            <div className="card-head">
+              <h2>
+                {editingId
+                  ? `Editando pieza ${editingIndex + 1}`
+                  : "Nueva pieza"}
+              </h2>
+              {editingId && (
+                <button type="button" onClick={cancelEdit}>Cancelar</button>
+              )}
+            </div>
 
             <label className="sel">
-              Producto
+              <span className="step-l"><b className="step">1</b>Producto</span>
               <select
                 value={productId}
                 onChange={(e) => setProductId(e.target.value)}
@@ -229,13 +284,18 @@ export default function ProductVisualizerPage() {
             </label>
 
             <fieldset>
-              <legend>Medidas del cliente (mm)</legend>
+              <legend><b className="step">2</b>Medidas del cliente (mm)</legend>
               {renderFields(product.client, true)}
+            </fieldset>
+
+            <fieldset>
+              <legend><b className="step">3</b>Holguras y márgenes (mm)</legend>
+              {renderFields(product.margins, false)}
             </fieldset>
 
             {options && (
               <fieldset>
-                <legend>Componentes (catálogo)</legend>
+                <legend><b className="step">4</b>Componentes (catálogo)</legend>
                 <label className="sel">
                   Color
                   <select
@@ -276,11 +336,6 @@ export default function ProductVisualizerPage() {
               </fieldset>
             )}
 
-            <fieldset>
-              <legend>Holguras y márgenes (mm)</legend>
-              {renderFields(product.margins, false)}
-            </fieldset>
-
             <div className="ov-actions">
               <button
                 type="button"
@@ -290,40 +345,18 @@ export default function ProductVisualizerPage() {
               >
                 {editingId ? "Guardar cambios" : "Añadir al proyecto"}
               </button>
-              {editingId && (
-                <button type="button" onClick={cancelEdit}>Cancelar edición</button>
-              )}
               <button type="button" onClick={resetValues}>
                 Restablecer valores de ejemplo
               </button>
               {!hasClient && (
                 <p className="hint">
-                  Indica el nombre del cliente para poder añadir productos al proyecto.
+                  Indica el nombre del cliente (arriba) para poder añadir productos al proyecto.
                 </p>
               )}
             </div>
           </section>
-
-          <ProjectItems
-            items={project.items}
-            editingId={editingId}
-            onEdit={handleEdit}
-            onQty={project.setQty}
-            onRemove={project.remove}
-            onClear={project.clear}
-          />
-
-          <button
-                type="button"
-                onClick={handleShareProject}
-                disabled={project.items.length === 0 || isExportingProject}
-                title={project.items.length === 0 ? "Añade productos al proyecto primero" : undefined}
-              >
-                {isExportingProject ? "Generando..." : "Compartir proyecto"}
-          </button>
         </div>
-
-        <section aria-label="Plano y resultados">
+        <section className="ov-main" aria-label="Plano y resultados">
           <div className="sheetbar">
             <h2>
               {product.family === "Vallas" ? "Valla" : "Puerta"} ·{" "}
