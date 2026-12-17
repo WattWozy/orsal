@@ -1,9 +1,8 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useMemo, useRef } from "react";
 import { PRODUCTS } from "@/domain/catalog";
 import { shareOrDownloadProject, type ExportLine } from "@/util/projectExport";
 import { renderDrawingSvg } from "../lib/renderDrawingSvg";
 import { evaluateProduct } from "@/domain/calculations/evaluateProduct";
-import { localDateValue } from "@/util/dateHelpers";
 import { shareOrDownloadImage } from "@/util/svgExport";
 import type { OrderMetadata } from "@/util/orderTypes";
 import { useProject } from "./useProject";
@@ -13,20 +12,6 @@ import { defaultSelections, deriveRecipe, resolveCatalog } from "@/domain/recipe
 const DEFAULT_PRODUCT_ID = "rigida-enmarcada";
 
 export function useVisualizerState() {
-  const [order, setOrder] = useState<OrderMetadata>({
-    orderDate: "",
-    deliveryDate: "",
-    customerName: "",
-    location: "",
-    notes: "",
-  });
-
-  useEffect(() => {
-    setOrder((prev) =>
-      prev.orderDate ? prev : { ...prev, orderDate: localDateValue() }
-    );
-  }, []);
-
   const [productId, setProductIdRaw] = useState(
     () => (PRODUCTS.find((p) => p.id === DEFAULT_PRODUCT_ID) ?? PRODUCTS[0]).id
   );
@@ -42,7 +27,9 @@ export function useVisualizerState() {
   const [isExporting, setIsExporting] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 
+  // Order details and pieces live in the saved (Supabase) project.
   const project = useProject();
+  const order = project.order;
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const product = PRODUCTS.find((p) => p.id === productId) ?? PRODUCTS[0];
@@ -139,8 +126,21 @@ export function useVisualizerState() {
     setAllSelections((prev) => ({ ...prev, [product.id]: defaultSelections(product) }));
   };
 
-  const updateOrder = (key: keyof OrderMetadata, value: string) => {
-    setOrder((prev) => ({ ...prev, [key]: value }));
+  const updateOrder = (key: keyof OrderMetadata, value: string) =>
+    project.setOrder(key, value);
+
+  // Switching projects leaves edit mode: the piece being edited belongs to the old one.
+  const openProject = (id: string) => {
+    setEditingId(null);
+    return project.open(id);
+  };
+  const newProject = () => {
+    setEditingId(null);
+    return project.newProject();
+  };
+  const deleteProject = async (id: string) => {
+    if (id === project.id) setEditingId(null);
+    await project.deleteProject(id);
   };
 
   const hasClient = order.customerName.trim().length > 0;
@@ -238,6 +238,9 @@ export function useVisualizerState() {
     handleShareProject,
     handleDownloadProject,
     project,
+    openProject,
+    newProject,
+    deleteProject,
     editingId,
     handleAdd,
     handleEdit,

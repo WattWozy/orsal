@@ -9,6 +9,50 @@ import { VISUALIZER_CSS } from "@/util/visualizerStyles";
 import { StripSvg, fmt } from "@/lib/scene";
 import { catalogOptions, type ResolvedSlot } from "@/domain/recipes/engine";
 import { RecipeTable } from "./components/RecipeTable";
+import { Login } from "./components/Login";
+import { ProjectPicker } from "./components/ProjectPicker";
+import { useSession } from "./hooks/useSession";
+import type { SaveStatus } from "./hooks/useProject";
+import { useState } from "react";
+
+const STATUS_TEXT: Record<SaveStatus, string> = {
+  loading: "Cargando...",
+  idle: "Sin guardar · escribe el cliente",
+  pending: "Cambios sin guardar",
+  saving: "Guardando...",
+  saved: "Guardado",
+  error: "Error al guardar",
+};
+
+export default function PlanoPage() {
+  const { session, configError, signOut } = useSession();
+
+  if (session === undefined)
+    return (
+      <main className="ov">
+        <style>{VISUALIZER_CSS}</style>
+        <p className="muted">Cargando...</p>
+      </main>
+    );
+
+  if (!session)
+    return (
+      <main className="ov">
+        <style>{VISUALIZER_CSS}</style>
+        <h1>Visualizador de producto</h1>
+        <Login configError={configError} />
+      </main>
+    );
+
+  return (
+    <ProductVisualizer
+      // remount per user, so one user's open project never leaks to the next
+      key={session.user.id}
+      email={session.user.email ?? ""}
+      onSignOut={signOut}
+    />
+  );
+}
 
 
 function SlotSelect({
@@ -80,7 +124,14 @@ function NumInput({
   );
 }
 
-export default function ProductVisualizerPage() {
+function ProductVisualizer({
+  email,
+  onSignOut,
+}: {
+  email: string;
+  onSignOut: () => void;
+}) {
+  const [pickerOpen, setPickerOpen] = useState(false);
   const {
     order,
     updateOrder,
@@ -105,7 +156,10 @@ export default function ProductVisualizerPage() {
     hasClient,
     handleShareProject,
     handleDownloadProject,
-    project, 
+    project,
+    openProject,
+    newProject,
+    deleteProject,
     editingId, 
     handleAdd, 
     handleEdit, 
@@ -157,8 +211,50 @@ export default function ProductVisualizerPage() {
         pieza y añádela al proyecto.
       </p>
 
+      <div className="ov-bar">
+        <div className="ov-bar-actions">
+          <button type="button" onClick={() => setPickerOpen((o) => !o)} aria-expanded={pickerOpen}>
+            Proyectos guardados
+          </button>
+          <button type="button" onClick={() => { setPickerOpen(false); newProject(); }}>
+            Nuevo proyecto
+          </button>
+          <span className={"save-status " + project.status} role="status">
+            {STATUS_TEXT[project.status]}
+            {project.status === "error" && (
+              <>
+                {" · "}
+                <button type="button" className="link" onClick={() => project.save()}>
+                  Reintentar
+                </button>
+              </>
+            )}
+          </span>
+        </div>
+        <div className="ov-bar-actions">
+          <span className="muted">{email}</span>
+          <button type="button" onClick={onSignOut}>Salir</button>
+        </div>
+      </div>
+
+      {project.error && <p className="login-error">{project.error}</p>}
+
+      {pickerOpen && (
+        <ProjectPicker
+          currentId={project.id}
+          onOpen={(id) => { setPickerOpen(false); openProject(id); }}
+          onDelete={deleteProject}
+          onClose={() => setPickerOpen(false)}
+        />
+      )}
+
       {/* ── Proyecto: datos del pedido + piezas ─────────────────────── */}
-      <section className="ov-card ov-projcard" aria-label="Proyecto">
+      <section
+        className="ov-card ov-projcard"
+        aria-label="Proyecto"
+        aria-busy={project.status === "loading"}
+        inert={project.status === "loading"}
+      >
         <div className="card-head">
           <h2>
             Proyecto

@@ -240,4 +240,37 @@ font-weight: 600; cursor: pointer; min-width: 0;
   display: inline-flex; align-items: center; justify-content: center;
 }
 .qty span { min-width: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* ── saved projects (Supabase) ── */
+.ov-bar {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.ov-bar-actions {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.save-status {font-size:13px;opacity:.75}
+.save-status.saved {color:#1e7a3c;opacity:1}
+.save-status.error {color:#b3261e;opacity:1;font-weight:600}
+.ov .login-error {margin:0 0 12px;font-size:13px;color:#b3261e}
+.ov-login {max-width:380px;margin-top:20px}
+.ov-login h2 {font-size:16px;margin:0 0 4px;font-weight:650}
+.ov-login form {display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.picker {
+  border:1px solid rgba(128,128,128,.35);border-radius:10px;
+  padding:12px 14px;margin-bottom:16px
+}
+.picker-head {display:flex;gap:10px;margin-bottom:10px}
+.picker-head input {flex:1}
+.picker-list {
+  list-style:none;margin:0;padding:0;max-height:360px;overflow-y:auto;
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px
+}
+.picker-list li {
+  display:flex;align-items:flex-start;gap:8px;
+  padding:8px 10px;border:1px solid #e3e7ec;border-radius:8px
+}
+.picker-list li.current {border-color:#2563eb;background:#eff5ff}
+.ov button.picker-open {
+  flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;
+  display:flex;flex-direction:column;gap:2px;cursor:pointer
+}
+.ov button.picker-open:hover {background:none}
+.picker-open b {font-size:14px}
+.picker-open .muted {font-size:12px}
 `;

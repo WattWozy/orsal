@@ -34,15 +34,19 @@ export function ProjectItems({
             const p = PRODUCTS.find((x) => x.id === it.productId);
             if (!p) return null;
             const { outputs, checksOk } = evaluateProduct(p, it.values);
-            const meta = p.outputs
-              .filter((r) => r.main)
-              .map((r) => `${r.label}: ${fmt(outputs[r.key])} ${r.unit}`)
-              .join(" · ");
+            // Fences: the client's run length and height; doors: their main outputs.
+            const meta =
+              p.family === "Vallas"
+                ? `Perímetro: ${fmt(it.values.L)} mm · Altura: ${fmt(it.values.H)} mm`
+                : p.outputs
+                    .filter((r) => r.main)
+                    .map((r) => `${r.label}: ${fmt(outputs[r.key])} ${r.unit}`)
+                    .join(" · ");
 
             return (
               <li key={it.id} className={it.id === editingId ? "editing" : undefined}>
                 <button type="button" className="proj-name" onClick={() => onEdit(it.id)}>
-                  {p.family === "Vallas" ? "Valla" : "Puerta"} · {p.label}
+                  {p.label}
                 </button>
 
                 <div className="qty">

@@ -11,6 +11,7 @@
     "generate:catalog": "node scripts/generate-catalog.mjs ./Cercados_Orsal_presupuestos_v6.1.xlsx"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"
